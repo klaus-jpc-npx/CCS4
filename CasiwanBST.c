@@ -12,12 +12,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <stdbool.h>
 #include <conio.h>
 #include <stdbool.h>
 
 #define TAG 4
-#define NAME 30
+#define NAME 31
 
 typedef struct {
     char itemID[TAG];
@@ -63,9 +62,10 @@ int menu(void);
 void addTemporaryItems(itemPtr *itemRoot);
 void clear(void);
 
-ITEMREC getItemData(void);
-bool searchItem(itemPtr itemRoot, char itemNo[], ITEMREC *found);
+ITEMREC getItemData(itemPtr itemRoot);
+bool searchItem(itemPtr itemRoot, char itemID[], ITEMREC *found);
 bool updateItem(itemPtr itemRoot, ITEMREC updatedItem);
+bool checkItem(itemPtr itemRoot, char itemID[]);
 
 void addItem(itemPtr *itemRoot, ITEMREC newItem);
 void editItem(itemPtr itemRoot);
@@ -83,14 +83,14 @@ int main(void) {
     itemPtr itemRoot = NULL;
     salesPtr salesRoot = NULL;
     goodsPtr goodsRoot = NULL;
-    int choice, saleCounter = 1, goodsCounter = 1;
-    //addTemporaryItems(&itemRoot); // Uncomment to fill some items beforehand
+    int choice, saleCounter = 100, goodsCounter = 100;
+    addTemporaryItems(&itemRoot); // Uncomment to fill some items beforehand
 
     do {
         choice = menu();     
         switch(choice) {
             case 1: {
-                ITEMREC newItem = getItemData();
+                ITEMREC newItem = getItemData(itemRoot);
                 addItem(&itemRoot, newItem);
                 break;
             }
@@ -109,6 +109,7 @@ int main(void) {
                 printf("\nPress Enter to continue...");
                 getchar();
                 getchar();
+                clear();
                 break;
             case 6:
                 clear();
@@ -116,6 +117,7 @@ int main(void) {
                 printf("\nPress Enter to continue...");
                 getchar();
                 getchar();
+                clear();
                 break;
             case 7:
                 clear();
@@ -123,6 +125,7 @@ int main(void) {
                 printf("\nPress Enter to continue...");
                 getchar();
                 getchar();
+                clear();
                 break;
             case 8:
                 printf("\nExiting the program..."); 
@@ -161,7 +164,7 @@ void addTemporaryItems(itemPtr *iRoot) {
 
 int menu(void) {
     int choice;
-    printf("\n----------Casiwan Enterprises----------");
+    printf("\n--------| Casiwan Enterprises |--------");
     printf("\n1] Add New Item");
     printf("\n2] Edit Item Information");
     printf("\n3] Sales");
@@ -263,7 +266,7 @@ void editItem(itemPtr iRoot) {
 }
 
 void displayItems(itemPtr iRoot) {
-    if (iRoot == NULL) 
+    if (iRoot == NULL)
         return;
     displayItems(iRoot->left);
     printf("\n----------------------------------------");
@@ -314,8 +317,8 @@ void recordSale(itemPtr iRoot, salesPtr *salesRoot, int *saleCounter) {
 
     if (!searchItem(iRoot, key, &foundItem)) {
         do {
-            printf("\nError: Item ID '%s' not found!\n", key);
-            printf("Would you like to try again? (y/n): ");
+            printf("\nError: Item ID '%s' not found!", key);
+            printf("\nWould you like to try again? (y/n): ");
             scanf(" %c", &choice);
             getchar();
             if (choice != 'y' && choice != 'Y') {
@@ -332,7 +335,7 @@ void recordSale(itemPtr iRoot, salesPtr *salesRoot, int *saleCounter) {
     printf("----------------------------------------");
     printf("\n%-20s %s", "Item ID:", foundItem.itemID);
     printf("\n%-20s %s", "Name:", foundItem.itemName);
-    printf("\n%-20s %d", "Available Qty:", foundItem.quantity);
+    printf("\n%-20s %d", "Stock available:", foundItem.quantity);
     printf("\n%-20s %.2f", "Price:", foundItem.itemPrice);
     printf("\n----------------------------------------");
 
@@ -344,11 +347,11 @@ void recordSale(itemPtr iRoot, salesPtr *salesRoot, int *saleCounter) {
         return;
     }
 
-    printf("\nEnter Quantity Sold: ");
+    printf("\nEnter Amount Sold: ");
     scanf("%d", &quantity);
 
     if (quantity <= 0 || foundItem.quantity < quantity) {
-        printf("\nError: Invalid Number!");
+        printf("\nError: Invalid amount!");
         printf("\nPress Enter to continue...");
         getchar();
         getchar();
@@ -370,13 +373,12 @@ void recordSale(itemPtr iRoot, salesPtr *salesRoot, int *saleCounter) {
     clear();
 }
 
-
 void displaySales(salesPtr sRoot) {
     if (sRoot == NULL) 
         return;
     displaySales(sRoot->left);
     printf("\n----------------------------------------");
-    printf("\n%-20s %d", "Transaction #:", sRoot->sale.transNo);
+    printf("\n%-20s %d", "Transaction Receipt:", sRoot->sale.transNo);
     printf("\n%-20s %s", "Item ID:", sRoot->sale.itemID);
     printf("\n%-20s %d", "Amount Sold:", sRoot->sale.quantitySold);
     printf("\n----------------------------------------");
@@ -482,21 +484,50 @@ void displayGoods(goodsPtr gRoot) {
         return;
     displayGoods(gRoot->left);
     printf("\n----------------------------------------");
-    printf("\n%-20s %d", "Transaction #:", gRoot->goods.transNo);
+    printf("\n%-20s %d", "Transaction Receipt:", gRoot->goods.transNo);
     printf("\n%-20s %s", "Item ID:", gRoot->goods.itemID);
     printf("\n%-20s %d", "Amount Received:", gRoot->goods.quantityReceived);
     printf("\n----------------------------------------");
     displayGoods(gRoot->right);
 }
 
-ITEMREC getItemData(void) {
+ITEMREC getItemData(itemPtr iRoot) {
     ITEMREC item;
-    char option;
+    char choice, option, input;
+    bool found;
 
-    clear();
-    printf("Enter a 3 string combination of letters and digits for item ID\n> ");
-    scanf("%s", item.itemID);
-    getchar();
+    do {
+        clear();
+        printf("Enter a 3 length combination of characters or numbers for Item ID\n> ");
+        scanf("%s", item.itemID);
+        getchar();
+
+        if (strlen(item.itemID) != 3) {
+            printf("\nError: Item ID must be exactly 3 characters.");
+            printf("\nWould you like to try again? (y/n): ");
+            scanf(" %c", &choice);
+            if (choice != 'y' && choice != 'Y') {
+                ITEMREC empty = {"", "", 0, 0};
+                return empty;
+            }
+            getchar();
+            continue;
+        }
+
+        found = checkItem(iRoot, item.itemID);
+
+        if (found) {
+            printf("\nError: Item ID '%s' already exists!\n", item.itemID);
+            printf("Would you like to try again? (y/n): ");
+            scanf(" %c", &choice);
+            getchar();
+
+            if (choice != 'y' && choice != 'Y') {
+                ITEMREC empty = {"", "", 0, 0};
+                return empty;
+            }
+        }
+    } while (found || strlen(item.itemID) != 3);
 
     printf("Enter Item Name: ");
     fgets(item.itemName, sizeof(item.itemName), stdin);
@@ -534,11 +565,11 @@ ITEMREC getItemData(void) {
     return item;
 }
 
-bool searchItem(itemPtr iRoot, char itemNo[], ITEMREC *result) {
+bool searchItem(itemPtr iRoot, char itemID[], ITEMREC *result) {
     bool found = false;
 
     while (iRoot != NULL && !found) {
-        int cmp = strcmp(itemNo, iRoot->item.itemID);
+        int cmp = strcmp(itemID, iRoot->item.itemID);
         if (cmp == 0) {
             *result = iRoot->item;
             found = true;
@@ -566,4 +597,20 @@ bool updateItem(itemPtr iRoot, ITEMREC updatedItem) {
         }
     }
     return update;
+}
+
+bool checkItem(itemPtr iRoot, char itemID[]) {
+    bool found = false;
+
+    while (iRoot != NULL && !found) {
+        int cmp = strcmp(itemID, iRoot->item.itemID);
+        if (cmp == 0) {
+            found = true;
+        } else if (cmp < 0) {
+            iRoot = iRoot->left;
+        } else {
+            iRoot = iRoot->right;
+        }
+    }
+    return found;
 }
